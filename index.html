@@ -336,6 +336,9 @@ svg {
       <option value="3">±3</option>
       <option value="5">±5</option>
       <option value="10">±10</option>
+      <option value="20">±20</option>
+      <option value="50">±50</option>
+      <option value="100">±100</option>
     </select>
   </div>
 
@@ -492,14 +495,23 @@ const PRECISION_OPTIONS = {
   '1/5': { unit: new Frac(1, 5),  defaultRange: 3 },
   '0.1': { unit: new Frac(1, 10), defaultRange: 2 },
 };
-const QUICK_VALUES_BY_PRECISION = {
-  '1':   [-5, -1, 1, 5],
-  '1/2': [['-1'], ['-1/2'], ['+1/2'], ['+1']],
-  '1/3': [['-1'], ['-1/3'], ['+1/3'], ['+1']],
-  '1/4': [['-1'], ['-1/4'], ['+1/4'], ['+1']],
-  '1/5': [['-1'], ['-1/5'], ['+1/5'], ['+1']],
-  '0.1': [['-1'], ['-0.1'], ['+0.1'], ['+1']],
-};
+function getQuickValues() {
+  const r = rangeMax;
+  if (precisionKey === '1') {
+    if (r >= 100) return ['-50', '-10', '+10', '+50'];
+    if (r >= 50)  return ['-25', '-5', '+5', '+25'];
+    if (r >= 20)  return ['-10', '-1', '+1', '+10'];
+    return ['-5', '-1', '+1', '+5'];
+  }
+  if (precisionKey === '0.1') {
+    if (r >= 20) return ['-10', '-1', '+1', '+10'];
+    return ['-1', '-0.1', '+0.1', '+1'];
+  }
+  // Fractional precisions
+  const den = precisionKey.split('/')[1];
+  if (r >= 20) return ['-10', '-1', '+1', '+10'];
+  return ['-1', `-1/${den}`, `+1/${den}`, '+1'];
+}
 
 const svg = document.getElementById('numline');
 const tokenG = document.getElementById('token');
@@ -543,6 +555,10 @@ const EXAMPLES = {
   '1': [
     '(+3) + (-5)', '(-2) + (-4)', '(+6) + (-3)', '(-7) + (+4)',
     '(+3) - (+5)', '(+3) - (-5)', '(-2) - (-4)', '(-1) - (+4)',
+  ],
+  '1_large': [
+    '(+15) + (-25)', '(-10) + (-20)', '(+30) - (-15)', '(-40) - (+10)',
+    '(+50) + (-80)', '(+25) - (+60)', '(-45) + (+90)',
   ],
   '1/2': [
     '(+1/2) + (-3/2)', '(-1/2) + (-1)', '(+3/2) - (-1/2)', '(+1) - (+3/2)',
@@ -589,48 +605,58 @@ function applyPrecisionAndRange() {
 
 function fracToSvgX(f) { return f.toDecimal() * pixelsPerUnit; }
 
+function tickLabelStep(ppu) {
+  // ppu = pixels per integer unit. Returns step at which to draw labels.
+  if (ppu >= 28) return 1;
+  if (ppu >= 14) return 5;
+  if (ppu >= 7)  return 10;
+  if (ppu >= 4)  return 20;
+  return 50;
+}
+
 function drawTicks() {
   let html = '';
-  // Major ticks at integers
+  const labelStep = tickLabelStep(pixelsPerUnit);
+  const minorStep = labelStep === 1 ? 1 : Math.max(1, Math.floor(labelStep / 5)); // intermediate ticks
+  // Integer ticks
   for (let i = -rangeMax; i <= rangeMax; i++) {
     const x = i * pixelsPerUnit;
     const isZero = i === 0;
-    const tickH = isZero ? 32 : 22;
-    const stroke = isZero ? '#e74c3c' : '#666';
-    const strokeW = isZero ? 3 : 2;
+    const isLabeled = isZero || i % labelStep === 0;
+    const isMinor = !isLabeled && (i % minorStep === 0);
+    if (!isLabeled && !isMinor && labelStep > 1) continue; // skip dense ticks
+    const tickH = isZero ? 32 : (isLabeled ? 22 : 12);
+    const stroke = isZero ? '#e74c3c' : (isLabeled ? '#666' : '#bbb');
+    const strokeW = isZero ? 3 : (isLabeled ? 2 : 1.2);
     html += `<line x1="${x}" y1="${-tickH/2}" x2="${x}" y2="${tickH/2}" stroke="${stroke}" stroke-width="${strokeW}"/>`;
-    const color = isZero ? '#e74c3c' : (i > 0 ? '#2980b9' : '#c0392b');
-    const fontWeight = 'bold';
-    const label = i === 0 ? '0' : (i > 0 ? '+' + i : String(i));
-    html += `<text x="${x}" y="58" text-anchor="middle" font-size="22" fill="${color}" font-weight="${fontWeight}">${label}</text>`;
+    if (isLabeled) {
+      const color = isZero ? '#e74c3c' : (i > 0 ? '#2980b9' : '#c0392b');
+      const fontSize = pixelsPerUnit < 14 ? 18 : 22;
+      const label = i === 0 ? '0' : (i > 0 ? '+' + i : String(i));
+      html += `<text x="${x}" y="58" text-anchor="middle" font-size="${fontSize}" fill="${color}" font-weight="bold">${label}</text>`;
+    }
   }
-  // Minor ticks at sub-precision (between integers)
+  // Sub-precision (fraction/decimal) minor ticks — only if visually viable
   const subDen = precisionUnit.d;
   if (subDen > 1) {
     const subPixels = pixelsPerUnit / subDen;
-    for (let i = -rangeMax * subDen; i <= rangeMax * subDen; i++) {
-      if (i % subDen === 0) continue; // skip integers (already drawn)
-      const x = i * subPixels;
-      html += `<line x1="${x}" y1="-10" x2="${x}" y2="10" stroke="#aaa" stroke-width="1.2"/>`;
-      // Sub-labels for halves and 0.1 (1/2, 0.1) — only for not-too-dense
-      if (subDen === 2) {
-        const numer = i; // numerator over 2
-        const sign = numer > 0 ? '+' : '-';
-        const absN = Math.abs(numer);
-        // 1/2, 3/2, 5/2 etc.
-        html += `<g transform="translate(${x}, 80)">
-          <text text-anchor="middle" font-size="14" fill="#888">${sign}<tspan dy="-4">${absN}</tspan><tspan x="${0}" dy="14">―</tspan></text>
-        </g>`;
-        // Above is a hack that won't render fractions well; use foreignObject instead:
+    if (subPixels >= 5) {
+      for (let i = -rangeMax * subDen; i <= rangeMax * subDen; i++) {
+        if (i % subDen === 0) continue;
+        const x = i * subPixels;
+        html += `<line x1="${x}" y1="-10" x2="${x}" y2="10" stroke="#bbb" stroke-width="1"/>`;
       }
     }
   }
   ticksG.innerHTML = html;
-  // For sub-labels, use foreignObject-based labels (HTML inside SVG) for cleanness
-  if (subDen > 1 && subDen <= 5) {
+  // Sub-labels (fractions/decimals) — only if precision allows it
+  if (subDen > 1 && subDen <= 5 && pixelsPerUnit / subDen >= 30) {
     drawSubLabels(subDen);
-  } else if (precisionKey === '0.1') {
+  } else if (precisionKey === '0.1' && pixelsPerUnit / 10 >= 6) {
     drawDecimalSubLabels();
+  } else {
+    const old = document.getElementById('sub-labels');
+    if (old) old.remove();
   }
 }
 
@@ -692,7 +718,12 @@ function drawDecimalSubLabels() {
 }
 
 function renderExamples() {
-  const arr = EXAMPLES[precisionKey] || EXAMPLES['1'];
+  let arr;
+  if (precisionKey === '1' && rangeMax >= 50) {
+    arr = EXAMPLES['1_large'];
+  } else {
+    arr = EXAMPLES[precisionKey] || EXAMPLES['1'];
+  }
   examplesList.innerHTML = arr.map(e => `<button data-expr="${e}">${e}</button>`).join('');
   examplesList.querySelectorAll('button').forEach(b => {
     b.addEventListener('click', () => {
@@ -704,18 +735,14 @@ function renderExamples() {
 }
 
 function renderQuickButtons() {
-  const vals = QUICK_VALUES_BY_PRECISION[precisionKey] || QUICK_VALUES_BY_PRECISION['1'];
+  const vals = getQuickValues();
   quickButtonsB.innerHTML = '';
-  vals.forEach(v => {
-    let str;
-    if (Array.isArray(v)) str = v[0];
-    else str = (v > 0 ? '+' : '') + String(v);
+  vals.forEach(str => {
     const f = Frac.fromString(str);
     if (!f) return;
     const btn = document.createElement('button');
     btn.className = f.isPositive() ? 'plus' : 'minus';
     btn.dataset.delta = f.toPlainString();
-    // Build display HTML (with stacked fraction if needed)
     const sign = f.isPositive() ? '+' : '−';
     btn.innerHTML = `${sign}${f.toAbsHTML()}`;
     btn.addEventListener('click', () => moveBy(f));
