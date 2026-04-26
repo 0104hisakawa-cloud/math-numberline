@@ -1,0 +1,1171 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>正負の数の加減 — 数直線アプリ</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
+  background: #f5f7fa;
+  color: #2c3e50;
+  padding: 20px;
+  line-height: 1.6;
+}
+.container { max-width: 1000px; margin: 0 auto; }
+header { text-align: center; margin-bottom: 16px; }
+h1 { font-size: 22px; color: #2c3e50; }
+.subtitle { color: #7f8c8d; font-size: 14px; margin-top: 4px; }
+.mode-tabs { display: flex; justify-content: center; gap: 8px; margin-top: 16px; }
+.mode-tabs button {
+  padding: 12px 22px;
+  font-size: 16px;
+  background: #fff;
+  border: 2px solid #ccc;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.15s;
+  font-family: inherit;
+}
+.mode-tabs button:hover { border-color: #4a90e2; }
+.mode-tabs button.active { background: #4a90e2; color: white; border-color: #4a90e2; }
+
+/* Settings bar (precision selector) */
+.settings-bar {
+  background: white;
+  border-radius: 12px;
+  padding: 12px 18px;
+  margin-bottom: 12px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.settings-bar label { color: #7f8c8d; }
+.settings-bar select {
+  padding: 8px 12px;
+  border: 2px solid #ddd;
+  border-radius: 8px;
+  background: white;
+  font-size: 14px;
+  font-family: inherit;
+  cursor: pointer;
+}
+.settings-bar select:focus { outline: none; border-color: #4a90e2; }
+
+.number-line-wrap {
+  background: white;
+  border-radius: 12px;
+  padding: 24px 16px;
+  margin-bottom: 16px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+  user-select: none;
+  -webkit-user-select: none;
+}
+svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  touch-action: none;
+}
+
+.info-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  background: white;
+  border-radius: 12px;
+  padding: 16px 24px;
+  margin-bottom: 16px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+}
+.position-display { font-size: 17px; font-weight: 600; color: #555; white-space: nowrap; display: flex; align-items: center; gap: 8px; }
+.position-display .value {
+  font-size: 28px;
+  font-family: "SF Mono", Menlo, monospace;
+  display: inline-flex;
+  align-items: center;
+}
+.expr-display {
+  font-family: "SF Mono", Menlo, monospace;
+  font-size: 18px;
+  color: #2c3e50;
+  min-height: 1.5em;
+  flex: 1;
+  text-align: right;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+/* Stacked fraction notation */
+.frac {
+  display: inline-flex;
+  flex-direction: column;
+  vertical-align: middle;
+  text-align: center;
+  margin: 0 2px;
+  line-height: 1;
+}
+.frac .num {
+  border-bottom: 1.5px solid currentColor;
+  padding: 0 4px 1px;
+  font-size: 0.78em;
+}
+.frac .den {
+  padding: 1px 4px 0;
+  font-size: 0.78em;
+}
+
+.panel {
+  background: white;
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+}
+.panel.hidden { display: none; }
+.label { color: #7f8c8d; font-size: 14px; margin-bottom: 6px; }
+.input-row { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+#expression-input {
+  flex: 1;
+  min-width: 200px;
+  padding: 12px 16px;
+  font-size: 18px;
+  border: 2px solid #ddd;
+  border-radius: 8px;
+  font-family: "SF Mono", Menlo, monospace;
+}
+#expression-input:focus { outline: none; border-color: #4a90e2; }
+.btn {
+  padding: 12px 22px;
+  font-size: 16px;
+  background: #4a90e2;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s;
+  font-family: inherit;
+  white-space: nowrap;
+}
+.btn:hover { background: #357abd; }
+.btn:disabled { background: #bdc3c7; cursor: not-allowed; }
+.btn.secondary { background: #95a5a6; }
+.btn.secondary:hover { background: #7f8c8d; }
+.examples { display: flex; flex-wrap: wrap; gap: 8px; }
+.examples button {
+  padding: 8px 14px;
+  font-size: 15px;
+  background: #ecf0f1;
+  border: 1px solid #bdc3c7;
+  border-radius: 6px;
+  cursor: pointer;
+  font-family: "SF Mono", Menlo, monospace;
+  color: #2c3e50;
+}
+.examples button:hover { background: #d5dbdb; }
+.input-help {
+  font-size: 13px;
+  color: #95a5a6;
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  background: #f8f9fa;
+  border-radius: 6px;
+  line-height: 1.6;
+}
+.input-help code {
+  background: #fff;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid #e1e4e8;
+  font-family: "SF Mono", Menlo, monospace;
+  color: #2c3e50;
+}
+
+.quick-buttons { display: flex; justify-content: center; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+.quick-buttons button {
+  font-size: 17px;
+  padding: 12px 18px;
+  min-width: 70px;
+  background: #ecf0f1;
+  border: 2px solid #bdc3c7;
+  border-radius: 8px;
+  cursor: pointer;
+  font-family: "SF Mono", Menlo, monospace;
+  color: #2c3e50;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.quick-buttons button:hover { background: #d5dbdb; border-color: #95a5a6; }
+.quick-buttons button.minus { color: #c0392b; }
+.quick-buttons button.plus { color: #2980b9; }
+
+.hint { text-align: center; color: #7f8c8d; margin-bottom: 12px; font-size: 15px; }
+.center { text-align: center; }
+
+/* Explainer panel */
+.explainer {
+  background: #fffbe6;
+  border-left: 5px solid #f1c40f;
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin-bottom: 16px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+}
+.explainer.hidden { display: none; }
+.explainer-title { font-size: 13px; color: #b7791f; font-weight: bold; letter-spacing: 0.04em; margin-bottom: 8px; }
+.explainer-steps { display: flex; flex-direction: column; gap: 6px; }
+.explainer-step {
+  font-size: 16px;
+  color: #444;
+  padding: 8px 12px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  line-height: 1.5;
+}
+.explainer-step.current { background: #fff3cd; font-weight: 600; }
+.explainer-step .label-num {
+  background: #e9ecef;
+  color: #555;
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-weight: bold;
+  white-space: nowrap;
+}
+.explainer-step .formula {
+  font-family: "SF Mono", Menlo, monospace;
+  font-size: 17px;
+  font-weight: bold;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.explainer-step .formula .op-plus  { color: #16a085; }
+.explainer-step .formula .op-minus { color: #d35400; }
+.num-pos  { color: #2980b9; }
+.num-neg  { color: #c0392b; }
+.explainer-step .arrow-sep { color: #95a5a6; }
+.explainer-step .meaning { color: #2c3e50; display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.explainer-step .rewrite {
+  font-family: "SF Mono", Menlo, monospace;
+  font-size: 15px;
+  background: #fff;
+  border: 1px dashed #f39c12;
+  padding: 4px 10px;
+  border-radius: 6px;
+  color: #b7791f;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.explainer-step .direction { font-weight: bold; font-size: 16px; display: inline-flex; align-items: center; gap: 4px; }
+.explainer-step .direction.right { color: #2980b9; }
+.explainer-step .direction.left  { color: #c0392b; }
+.explainer-summary {
+  margin-top: 10px;
+  padding: 12px 14px;
+  background: #fff;
+  border-radius: 8px;
+  border: 1px solid #f1c40f;
+  font-size: 15px;
+  line-height: 1.9;
+}
+.explainer-summary .badge {
+  display: inline-block;
+  background: #f1c40f;
+  color: #fff;
+  padding: 2px 10px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: bold;
+  margin-right: 8px;
+}
+.explainer-summary .key {
+  font-family: "SF Mono", Menlo, monospace;
+  background: #f8f9fa;
+  padding: 2px 8px;
+  border-radius: 4px;
+  color: #2c3e50;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* SVG fraction text needs to use foreignObject for HTML rendering inside SVG */
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>正負の数の加減 — 数直線アプリ</h1>
+    <div class="subtitle">中学1年 数学 / 整数・小数・分数すべてに対応</div>
+    <div class="mode-tabs">
+      <button id="tab-a" class="active">A. 式から動かす</button>
+      <button id="tab-b">B. 動かして式にする</button>
+    </div>
+  </header>
+
+  <div class="settings-bar">
+    <label for="precision-select">📏 数直線のきざみ:</label>
+    <select id="precision-select">
+      <option value="1">1（整数）</option>
+      <option value="1/2">1/2（半分）</option>
+      <option value="1/3">1/3</option>
+      <option value="1/4">1/4</option>
+      <option value="1/5">1/5</option>
+      <option value="0.1">0.1（小数）</option>
+    </select>
+    <span style="color: #95a5a6;">／</span>
+    <label for="range-select">範囲:</label>
+    <select id="range-select">
+      <option value="auto">自動</option>
+      <option value="2">±2</option>
+      <option value="3">±3</option>
+      <option value="5">±5</option>
+      <option value="10">±10</option>
+    </select>
+  </div>
+
+  <div class="number-line-wrap">
+    <svg id="numline" viewBox="-660 -110 1320 200" preserveAspectRatio="xMidYMid meet">
+      <rect id="bg-neg" x="-660" y="-110" width="660" height="200" fill="#fdeaea" opacity="0.5"/>
+      <rect id="bg-pos" x="0" y="-110" width="660" height="200" fill="#e8f4fd" opacity="0.5"/>
+      <text x="-330" y="-85" text-anchor="middle" font-size="18" fill="#c0392b" font-weight="bold" opacity="0.6">負の数（マイナス）</text>
+      <text x="330" y="-85" text-anchor="middle" font-size="18" fill="#2980b9" font-weight="bold" opacity="0.6">正の数（プラス）</text>
+      <line id="axis-line" x1="-630" y1="0" x2="630" y2="0" stroke="#333" stroke-width="3"/>
+      <polygon points="-635,0 -615,-9 -615,9" fill="#333"/>
+      <polygon points="635,0 615,-9 615,9" fill="#333"/>
+      <g id="ticks"></g>
+      <g id="step-arrow"></g>
+      <g id="token" style="cursor: grab;">
+        <circle cx="0" cy="-32" r="28" fill="#f1c40f" stroke="#e67e22" stroke-width="3"/>
+        <circle cx="-9" cy="-36" r="3.5" fill="#333"/>
+        <circle cx="9" cy="-36" r="3.5" fill="#333"/>
+        <path d="M -9 -24 Q 0 -18 9 -24" stroke="#333" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+      </g>
+    </svg>
+  </div>
+
+  <div class="info-bar">
+    <div class="position-display">コマの位置:<span class="value" id="position">0</span></div>
+    <div class="expr-display" id="expr-display"></div>
+  </div>
+
+  <div id="explainer" class="explainer hidden">
+    <div class="explainer-title">💡 なぜその動きになる？</div>
+    <div class="explainer-steps" id="explainer-steps"></div>
+    <div id="explainer-summary"></div>
+  </div>
+
+  <div id="panel-a" class="panel">
+    <div class="input-help">
+      入力例: <code>(+3) + (-5)</code> ／ <code>(+0.5) + (-1.3)</code> ／ <code>(+1/2) - (-3/4)</code>
+      <br>整数・小数（<code>0.5</code>）・分数（<code>1/2</code>）が使えます。
+    </div>
+    <div class="input-row">
+      <input type="text" id="expression-input" placeholder="例: (+3) + (-5)" value="(+1/2) + (-3/4)">
+      <button class="btn" id="run-btn">実行</button>
+      <button class="btn secondary" id="reset-a">リセット</button>
+    </div>
+    <div class="label">タップして例を試す:</div>
+    <div class="examples" id="examples-list"></div>
+  </div>
+
+  <div id="panel-b" class="panel hidden">
+    <div class="hint">🖱 コマをドラッグするか、ボタンを押して動かそう。動きが式になります。</div>
+    <div class="quick-buttons" id="quick-buttons-b"></div>
+    <div class="center">
+      <button class="btn secondary" id="reset-b">リセット</button>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+// ============================================================
+// Fraction utility
+// ============================================================
+function gcd(a, b) {
+  a = Math.abs(a); b = Math.abs(b);
+  while (b) { [a, b] = [b, a % b]; }
+  return a || 1;
+}
+
+class Frac {
+  constructor(n, d = 1) {
+    if (d === 0) throw new Error('denominator zero');
+    if (!Number.isInteger(n) || !Number.isInteger(d)) {
+      // convert via string to avoid floating errors when possible
+      throw new Error('Frac requires integer n and d');
+    }
+    if (d < 0) { n = -n; d = -d; }
+    const g = gcd(n, d);
+    this.n = n / g;
+    this.d = d / g;
+  }
+  static fromInt(n) { return new Frac(n, 1); }
+  static fromString(s) {
+    s = String(s).trim();
+    let sign = 1;
+    if (s.startsWith('+')) s = s.slice(1);
+    else if (s.startsWith('-')) { sign = -1; s = s.slice(1); }
+    if (s.includes('/')) {
+      const [a, b] = s.split('/');
+      const ai = parseInt(a, 10);
+      const bi = parseInt(b, 10);
+      if (!Number.isFinite(ai) || !Number.isFinite(bi) || bi === 0) return null;
+      return new Frac(sign * ai, bi);
+    }
+    if (s.includes('.')) {
+      const dotIdx = s.indexOf('.');
+      const intPart = s.slice(0, dotIdx) || '0';
+      const decPart = s.slice(dotIdx + 1);
+      const denom = Math.pow(10, decPart.length);
+      const numer = parseInt(intPart, 10) * denom + parseInt(decPart, 10);
+      if (!Number.isFinite(numer)) return null;
+      return new Frac(sign * numer, denom);
+    }
+    const i = parseInt(s, 10);
+    if (!Number.isFinite(i)) return null;
+    return new Frac(sign * i, 1);
+  }
+  add(o) { return new Frac(this.n * o.d + o.n * this.d, this.d * o.d); }
+  sub(o) { return new Frac(this.n * o.d - o.n * this.d, this.d * o.d); }
+  neg() { return new Frac(-this.n, this.d); }
+  abs() { return new Frac(Math.abs(this.n), this.d); }
+  scale(k) { return new Frac(this.n * k, this.d); }
+  isZero() { return this.n === 0; }
+  isPositive() { return this.n > 0; }
+  isNegative() { return this.n < 0; }
+  cmp(o) { return this.n * o.d - o.n * this.d; }
+  toDecimal() { return this.n / this.d; }
+  toPlainString() {
+    if (this.d === 1) return String(this.n);
+    return `${this.n}/${this.d}`;
+  }
+  // HTML with stacked fraction (positive form, sign separate)
+  toHTMLAbs() {
+    const absN = Math.abs(this.n);
+    if (this.d === 1) return String(absN);
+    return `<span class="frac"><span class="num">${absN}</span><span class="den">${this.d}</span></span>`;
+  }
+  // HTML with sign and parens, e.g. (+1/2) or (-3/4)
+  toSignedHTML() {
+    const sign = this.n >= 0 ? '+' : '-';
+    const cls = this.n >= 0 ? 'num-pos' : 'num-neg';
+    return `<span class="${cls}">(${sign}${this.toHTMLAbs()})</span>`;
+  }
+  // HTML with sign but no parens, e.g. +1/2 or -3/4
+  toSignedNoParen() {
+    const sign = this.n >= 0 ? '+' : '−';
+    return `${sign}${this.toHTMLAbs()}`;
+  }
+  // HTML with no sign, just absolute value
+  toAbsHTML() {
+    return this.toHTMLAbs();
+  }
+}
+
+// ============================================================
+// Constants and DOM
+// ============================================================
+const SVG_HALF = 600; // half-width of usable SVG x range
+const PRECISION_OPTIONS = {
+  '1':   { unit: new Frac(1, 1),  defaultRange: 10 },
+  '1/2': { unit: new Frac(1, 2),  defaultRange: 5 },
+  '1/3': { unit: new Frac(1, 3),  defaultRange: 3 },
+  '1/4': { unit: new Frac(1, 4),  defaultRange: 3 },
+  '1/5': { unit: new Frac(1, 5),  defaultRange: 3 },
+  '0.1': { unit: new Frac(1, 10), defaultRange: 2 },
+};
+const QUICK_VALUES_BY_PRECISION = {
+  '1':   [-5, -1, 1, 5],
+  '1/2': [['-1'], ['-1/2'], ['+1/2'], ['+1']],
+  '1/3': [['-1'], ['-1/3'], ['+1/3'], ['+1']],
+  '1/4': [['-1'], ['-1/4'], ['+1/4'], ['+1']],
+  '1/5': [['-1'], ['-1/5'], ['+1/5'], ['+1']],
+  '0.1': [['-1'], ['-0.1'], ['+0.1'], ['+1']],
+};
+
+const svg = document.getElementById('numline');
+const tokenG = document.getElementById('token');
+const ticksG = document.getElementById('ticks');
+const stepArrowG = document.getElementById('step-arrow');
+const positionEl = document.getElementById('position');
+const exprEl = document.getElementById('expr-display');
+const panelA = document.getElementById('panel-a');
+const panelB = document.getElementById('panel-b');
+const tabA = document.getElementById('tab-a');
+const tabB = document.getElementById('tab-b');
+const exprInput = document.getElementById('expression-input');
+const runBtn = document.getElementById('run-btn');
+const explainerEl = document.getElementById('explainer');
+const explainerStepsEl = document.getElementById('explainer-steps');
+const explainerSummaryEl = document.getElementById('explainer-summary');
+const precisionSel = document.getElementById('precision-select');
+const rangeSel = document.getElementById('range-select');
+const examplesList = document.getElementById('examples-list');
+const quickButtonsB = document.getElementById('quick-buttons-b');
+
+// ============================================================
+// State
+// ============================================================
+let position = new Frac(0);
+let mode = 'A';
+let moveHistory = []; // array of Frac (signed deltas)
+let isAnimating = false;
+let isDragging = false;
+let dragStartPos = new Frac(0);
+let precisionKey = '1';
+let precisionUnit = new Frac(1);
+let rangeMax = 10;
+let pixelsPerUnit = SVG_HALF / rangeMax; // SVG units per integer 1
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// ============================================================
+// Examples per precision
+// ============================================================
+const EXAMPLES = {
+  '1': [
+    '(+3) + (-5)', '(-2) + (-4)', '(+6) + (-3)', '(-7) + (+4)',
+    '(+3) - (+5)', '(+3) - (-5)', '(-2) - (-4)', '(-1) - (+4)',
+  ],
+  '1/2': [
+    '(+1/2) + (-3/2)', '(-1/2) + (-1)', '(+3/2) - (-1/2)', '(+1) - (+3/2)',
+  ],
+  '1/3': [
+    '(+1/3) + (-2/3)', '(+2/3) - (-1/3)', '(-1/3) + (-1)',
+  ],
+  '1/4': [
+    '(+1/4) + (-3/4)', '(+1/2) - (-1/4)', '(-3/4) - (-1/2)',
+  ],
+  '1/5': [
+    '(+2/5) + (-3/5)', '(-1/5) - (+2/5)', '(+4/5) - (+1)',
+  ],
+  '0.1': [
+    '(+0.5) + (-1.3)', '(+0.7) - (-0.5)', '(-0.4) + (-0.8)', '(+1.2) - (+0.5)',
+  ],
+};
+
+// ============================================================
+// Precision and range setup
+// ============================================================
+function applyPrecisionAndRange() {
+  precisionKey = precisionSel.value;
+  precisionUnit = PRECISION_OPTIONS[precisionKey].unit;
+  const rangeChoice = rangeSel.value;
+  rangeMax = rangeChoice === 'auto'
+    ? PRECISION_OPTIONS[precisionKey].defaultRange
+    : parseInt(rangeChoice, 10);
+  pixelsPerUnit = SVG_HALF / rangeMax;
+  drawTicks();
+  // Update background regions to match
+  document.getElementById('bg-neg').setAttribute('width', SVG_HALF + 60);
+  document.getElementById('bg-neg').setAttribute('x', -(SVG_HALF + 60));
+  document.getElementById('bg-pos').setAttribute('width', SVG_HALF + 60);
+  document.getElementById('axis-line').setAttribute('x1', -(SVG_HALF + 30));
+  document.getElementById('axis-line').setAttribute('x2', SVG_HALF + 30);
+  // Update examples
+  renderExamples();
+  // Update Mode B quick buttons
+  renderQuickButtons();
+  // Reset position visually (keeps current position frac, just redraws)
+  setPositionFrac(position, false);
+}
+
+function fracToSvgX(f) { return f.toDecimal() * pixelsPerUnit; }
+
+function drawTicks() {
+  let html = '';
+  // Major ticks at integers
+  for (let i = -rangeMax; i <= rangeMax; i++) {
+    const x = i * pixelsPerUnit;
+    const isZero = i === 0;
+    const tickH = isZero ? 32 : 22;
+    const stroke = isZero ? '#e74c3c' : '#666';
+    const strokeW = isZero ? 3 : 2;
+    html += `<line x1="${x}" y1="${-tickH/2}" x2="${x}" y2="${tickH/2}" stroke="${stroke}" stroke-width="${strokeW}"/>`;
+    const color = isZero ? '#e74c3c' : (i > 0 ? '#2980b9' : '#c0392b');
+    const fontWeight = 'bold';
+    const label = i === 0 ? '0' : (i > 0 ? '+' + i : String(i));
+    html += `<text x="${x}" y="58" text-anchor="middle" font-size="22" fill="${color}" font-weight="${fontWeight}">${label}</text>`;
+  }
+  // Minor ticks at sub-precision (between integers)
+  const subDen = precisionUnit.d;
+  if (subDen > 1) {
+    const subPixels = pixelsPerUnit / subDen;
+    for (let i = -rangeMax * subDen; i <= rangeMax * subDen; i++) {
+      if (i % subDen === 0) continue; // skip integers (already drawn)
+      const x = i * subPixels;
+      html += `<line x1="${x}" y1="-10" x2="${x}" y2="10" stroke="#aaa" stroke-width="1.2"/>`;
+      // Sub-labels for halves and 0.1 (1/2, 0.1) — only for not-too-dense
+      if (subDen === 2) {
+        const numer = i; // numerator over 2
+        const sign = numer > 0 ? '+' : '-';
+        const absN = Math.abs(numer);
+        // 1/2, 3/2, 5/2 etc.
+        html += `<g transform="translate(${x}, 80)">
+          <text text-anchor="middle" font-size="14" fill="#888">${sign}<tspan dy="-4">${absN}</tspan><tspan x="${0}" dy="14">―</tspan></text>
+        </g>`;
+        // Above is a hack that won't render fractions well; use foreignObject instead:
+      }
+    }
+  }
+  ticksG.innerHTML = html;
+  // For sub-labels, use foreignObject-based labels (HTML inside SVG) for cleanness
+  if (subDen > 1 && subDen <= 5) {
+    drawSubLabels(subDen);
+  } else if (precisionKey === '0.1') {
+    drawDecimalSubLabels();
+  }
+}
+
+function drawSubLabels(subDen) {
+  // Remove temp text nodes added in drawTicks (they had a weird "/" hack)
+  // Actually let me redo: clear and re-add only true labels via foreignObject
+  // Find sub-tick lines have y2=10. We'll add labels using SVG <text> with stacked fraction
+  // approach: numerator above a horizontal line, denominator below, using two text lines
+  const subPixels = pixelsPerUnit / subDen;
+  // Remove any prior sub-label group then add fresh
+  const oldLabels = document.getElementById('sub-labels');
+  if (oldLabels) oldLabels.remove();
+  const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  g.id = 'sub-labels';
+  // Decide whether to draw labels based on label density
+  const minSpacing = 36; // SVG px between labels
+  if (subPixels < minSpacing) { ticksG.parentNode.appendChild(g); return; }
+  for (let i = -rangeMax * subDen; i <= rangeMax * subDen; i++) {
+    if (i % subDen === 0) continue;
+    const x = i * subPixels;
+    const sign = i > 0 ? '+' : '−';
+    const absN = Math.abs(i);
+    // Stacked fraction using two text elements + horizontal line
+    const numerY = 78;
+    const lineY = 82;
+    const denomY = 96;
+    const color = i > 0 ? '#2980b9' : '#c0392b';
+    const lineW = 14;
+    const sgEl = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    sgEl.setAttribute('transform', `translate(${x}, 0)`);
+    sgEl.innerHTML = `
+      <text x="0" y="${numerY}" text-anchor="middle" font-size="13" fill="${color}">${sign}${absN}</text>
+      <line x1="-${lineW/2}" y1="${lineY}" x2="${lineW/2}" y2="${lineY}" stroke="${color}" stroke-width="1.2"/>
+      <text x="0" y="${denomY}" text-anchor="middle" font-size="13" fill="${color}">${subDen}</text>
+    `;
+    g.appendChild(sgEl);
+  }
+  ticksG.parentNode.appendChild(g);
+}
+
+function drawDecimalSubLabels() {
+  const oldLabels = document.getElementById('sub-labels');
+  if (oldLabels) oldLabels.remove();
+  const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  g.id = 'sub-labels';
+  const subPixels = pixelsPerUnit / 10;
+  if (subPixels * 5 < 30) { ticksG.parentNode.appendChild(g); return; } // too dense
+  // Show labels at 0.5 increments
+  for (let i = -rangeMax * 10; i <= rangeMax * 10; i++) {
+    if (i % 10 === 0) continue; // integer
+    if (i % 5 !== 0) continue; // only 0.5 marks
+    const x = i * subPixels;
+    const sign = i > 0 ? '+' : '−';
+    const value = (Math.abs(i) / 10).toFixed(1);
+    const color = i > 0 ? '#2980b9' : '#c0392b';
+    g.innerHTML += `<text x="${x}" y="78" text-anchor="middle" font-size="13" fill="${color}">${sign}${value}</text>`;
+  }
+  ticksG.parentNode.appendChild(g);
+}
+
+function renderExamples() {
+  const arr = EXAMPLES[precisionKey] || EXAMPLES['1'];
+  examplesList.innerHTML = arr.map(e => `<button data-expr="${e}">${e}</button>`).join('');
+  examplesList.querySelectorAll('button').forEach(b => {
+    b.addEventListener('click', () => {
+      if (isAnimating) return;
+      exprInput.value = b.dataset.expr;
+      runExpression();
+    });
+  });
+}
+
+function renderQuickButtons() {
+  const vals = QUICK_VALUES_BY_PRECISION[precisionKey] || QUICK_VALUES_BY_PRECISION['1'];
+  quickButtonsB.innerHTML = '';
+  vals.forEach(v => {
+    let str;
+    if (Array.isArray(v)) str = v[0];
+    else str = (v > 0 ? '+' : '') + String(v);
+    const f = Frac.fromString(str);
+    if (!f) return;
+    const btn = document.createElement('button');
+    btn.className = f.isPositive() ? 'plus' : 'minus';
+    btn.dataset.delta = f.toPlainString();
+    // Build display HTML (with stacked fraction if needed)
+    const sign = f.isPositive() ? '+' : '−';
+    btn.innerHTML = `${sign}${f.toAbsHTML()}`;
+    btn.addEventListener('click', () => moveBy(f));
+    quickButtonsB.appendChild(btn);
+  });
+}
+
+precisionSel.addEventListener('change', () => {
+  if (rangeSel.value === 'auto') {
+    // already auto, just refresh
+  }
+  position = new Frac(0);
+  moveHistory = [];
+  exprEl.innerHTML = '';
+  clearStepArrow();
+  clearExplainer();
+  applyPrecisionAndRange();
+});
+rangeSel.addEventListener('change', () => {
+  applyPrecisionAndRange();
+});
+
+// ============================================================
+// Position / token
+// ============================================================
+function setTokenSvgX(x, animate) {
+  tokenG.style.transition = animate ? 'transform 0.55s cubic-bezier(0.4, 0, 0.2, 1)' : 'none';
+  tokenG.style.transform = `translate(${x}px, 0)`;
+}
+
+function updatePositionDisplay(p) {
+  const sign = p.isZero() ? '' : (p.isPositive() ? '+' : '−');
+  const cls = p.isZero() ? '' : (p.isPositive() ? 'num-pos' : 'num-neg');
+  positionEl.innerHTML = p.isZero() ? '0' : `<span class="${cls}">${sign}${p.toAbsHTML()}</span>`;
+}
+
+function clampPosToRange(p) {
+  const max = new Frac(rangeMax);
+  const min = new Frac(-rangeMax);
+  if (p.cmp(max) > 0) return max;
+  if (p.cmp(min) < 0) return min;
+  return p;
+}
+
+function setPositionFrac(p, animate) {
+  position = clampPosToRange(p);
+  setTokenSvgX(fracToSvgX(position), animate);
+  updatePositionDisplay(position);
+}
+
+// ============================================================
+// Step arrow
+// ============================================================
+function showStepArrow(fromPos, delta) {
+  if (delta.isZero()) { stepArrowG.innerHTML = ''; return; }
+  const x1 = fracToSvgX(fromPos);
+  const x2 = fracToSvgX(fromPos.add(delta));
+  const color = delta.isPositive() ? '#2980b9' : '#c0392b';
+  const midX = (x1 + x2) / 2;
+  const arcY = -68;
+  const path = `M ${x1} -8 Q ${midX} ${arcY} ${x2} -8`;
+  const head = delta.isPositive()
+    ? `<polygon points="${x2},-8 ${x2 - 14},${-8 - 8} ${x2 - 14},${-8 + 8}" fill="${color}"/>`
+    : `<polygon points="${x2},-8 ${x2 + 14},${-8 - 8} ${x2 + 14},${-8 + 8}" fill="${color}"/>`;
+  // Label: signed delta as plain text (we'll use foreignObject for fraction support)
+  const dAbs = delta.abs();
+  const sign = delta.isPositive() ? '+' : '−';
+  const labelHTML = `${sign}${dAbs.toAbsHTML()}`;
+  // Use foreignObject so we can render fractions cleanly above the arc
+  const fo = `<foreignObject x="${midX - 50}" y="${arcY - 26}" width="100" height="30">
+    <div xmlns="http://www.w3.org/1999/xhtml" style="text-align:center;font-family:-apple-system,BlinkMacSystemFont,'Hiragino Sans',sans-serif;font-size:20px;font-weight:bold;color:${color};line-height:1;">${labelHTML}</div>
+  </foreignObject>`;
+  stepArrowG.innerHTML = `<path d="${path}" stroke="${color}" stroke-width="3" fill="none" stroke-dasharray="6,4"/>${head}${fo}`;
+}
+
+function clearStepArrow() { stepArrowG.innerHTML = ''; }
+
+// ============================================================
+// Mode switching
+// ============================================================
+function switchMode(m) {
+  if (isAnimating) return;
+  mode = m;
+  if (m === 'A') {
+    panelA.classList.remove('hidden');
+    panelB.classList.add('hidden');
+    tabA.classList.add('active');
+    tabB.classList.remove('active');
+  } else {
+    panelA.classList.add('hidden');
+    panelB.classList.remove('hidden');
+    tabA.classList.remove('active');
+    tabB.classList.add('active');
+  }
+  setPositionFrac(new Frac(0), false);
+  moveHistory = [];
+  exprEl.innerHTML = '';
+  clearStepArrow();
+  clearExplainer();
+}
+tabA.addEventListener('click', () => switchMode('A'));
+tabB.addEventListener('click', () => switchMode('B'));
+
+// ============================================================
+// Expression parsing (fractions, decimals, integers)
+// ============================================================
+// A "term" matches: optional sign + (integer | decimal | fraction)
+// Integer: \d+
+// Decimal: \d+\.\d+ or \.\d+
+// Fraction: \d+/\d+
+const NUM_RE = /[+-]?(\d+\/\d+|\d+\.\d+|\.\d+|\d+)/;
+
+function parseExpression(expr) {
+  const cleaned = expr.replace(/[\s()]/g, '');
+  if (!cleaned) return null;
+  const firstRe = new RegExp('^' + NUM_RE.source);
+  const firstMatch = cleaned.match(firstRe);
+  if (!firstMatch) return null;
+  const firstFrac = Frac.fromString(firstMatch[0]);
+  if (!firstFrac) return null;
+  const steps = [{ op: '+', value: firstFrac, isFirst: true }];
+  let rest = cleaned.slice(firstMatch[0].length);
+  const followRe = new RegExp('^([+-])(' + '\\d+\\/\\d+|\\d+\\.\\d+|\\.\\d+|\\d+' + ')');
+  // For follow, the inner number can ALSO be signed, so: ^([+-])([+-]?(...))
+  const followReSigned = new RegExp('^([+-])([+-]?)(\\d+\\/\\d+|\\d+\\.\\d+|\\.\\d+|\\d+)');
+  while (rest.length > 0) {
+    const m = rest.match(followReSigned);
+    if (!m) return null;
+    const op = m[1];
+    const numStr = (m[2] || '') + m[3];
+    const f = Frac.fromString(numStr);
+    if (!f) return null;
+    steps.push({ op, value: f, isFirst: false });
+    rest = rest.slice(m[0].length);
+  }
+  return steps;
+}
+
+function effectiveDelta(step) {
+  if (step.isFirst) return step.value;
+  return step.op === '+' ? step.value : step.value.neg();
+}
+
+// ============================================================
+// Explainer
+// ============================================================
+function dirSpan(deltaFrac) {
+  if (deltaFrac.isZero()) return `<span class="direction">うごかない</span>`;
+  const abs = deltaFrac.abs();
+  if (deltaFrac.isPositive()) return `<span class="direction right">→ 右へ ${abs.toHTMLAbs()} 進む</span>`;
+  return `<span class="direction left">← 左へ ${abs.toHTMLAbs()} 進む</span>`;
+}
+
+function opSpan(op) {
+  return `<span class="${op === '+' ? 'op-plus' : 'op-minus'}">${op}</span>`;
+}
+
+function explainStepHTML(step, stepIndex, current) {
+  const v = step.value;
+  if (step.isFirst) {
+    const dirText = v.isPositive() ? `右へ ${v.toAbsHTML()} 進む`
+                  : (v.isNegative() ? `左へ ${v.abs().toHTMLAbs()} 進む` : 'うごかない');
+    return `<div class="explainer-step ${current ? 'current' : ''}">
+      <span class="label-num">スタート</span>
+      <span class="formula">${v.toSignedHTML()}</span>
+      <span class="arrow-sep">→</span>
+      <span class="meaning">0 から ${dirText}</span>
+    </div>`;
+  }
+  const op = step.op;
+  const isAdd = op === '+';
+  const isPos = !v.isNegative();
+  const eff = effectiveDelta(step);
+  let meaning, rewriteHTML = '';
+  if (isAdd && isPos) {
+    meaning = `<span class="num-pos">正の数</span>を <strong>加える</strong>`;
+  } else if (isAdd && !isPos) {
+    meaning = `<span class="num-neg">負の数</span>を <strong>加える</strong>`;
+  } else if (!isAdd && isPos) {
+    meaning = `<span class="num-pos">正の数</span>を <strong>引く</strong> = 反対向きに進む`;
+    rewriteHTML = `<span class="rewrite">${opSpan('+')} ${v.neg().toSignedHTML()} と同じ</span>`;
+  } else {
+    meaning = `<span class="num-neg">負の数</span>を <strong>引く</strong> = 反対向きに進む`;
+    rewriteHTML = `<span class="rewrite">${opSpan('+')} ${v.neg().toSignedHTML()} と同じ</span>`;
+  }
+  return `<div class="explainer-step ${current ? 'current' : ''}">
+    <span class="label-num">ステップ ${stepIndex}</span>
+    <span class="formula">${opSpan(op)} ${v.toSignedHTML()}</span>
+    <span class="arrow-sep">→</span>
+    <span class="meaning">${meaning}</span>
+    ${rewriteHTML}
+    <span class="arrow-sep">→</span>
+    ${dirSpan(eff)}
+  </div>`;
+}
+
+function summaryHTML(steps) {
+  if (steps.length !== 2) return '';
+  const a = steps[0].value;
+  const s2 = steps[1];
+  const op = s2.op;
+  const v = s2.value;
+  const eff = op === '+' ? v : v.neg();
+  const result = a.add(eff);
+  if (op === '+') {
+    const sameSign = (a.isPositive() && v.isPositive()) || (a.isNegative() && v.isNegative());
+    if (sameSign) {
+      const sumAbs = a.abs().add(v.abs());
+      const signMark = a.isPositive() ? '＋' : '−';
+      return `<div class="explainer-summary">
+        <span class="badge">同符号の加法</span>
+        絶対値の <strong>和</strong> に、共通の符号をつける。
+        <br><span class="key">${a.abs().toAbsHTML()} ＋ ${v.abs().toAbsHTML()} = ${sumAbs.toAbsHTML()}</span>
+        ／ 符号は <span class="key">${signMark}</span>
+        → 答え <span class="key">${result.isPositive() ? '+' : (result.isNegative() ? '−' : '')}${result.abs().toAbsHTML()}</span>
+      </div>`;
+    } else {
+      const aAbs = a.abs(), vAbs = v.abs();
+      const cmp = aAbs.cmp(vAbs);
+      let big, small, bigSign;
+      if (cmp >= 0) { big = aAbs; small = vAbs; bigSign = a.isPositive() ? '＋' : '−'; }
+      else          { big = vAbs; small = aAbs; bigSign = v.isPositive() ? '＋' : '−'; }
+      const diff = big.sub(small);
+      return `<div class="explainer-summary">
+        <span class="badge">異符号の加法</span>
+        絶対値の <strong>差</strong> に、絶対値が大きい方の符号をつける。
+        <br><span class="key">${big.toAbsHTML()} − ${small.toAbsHTML()} = ${diff.toAbsHTML()}</span>
+        ／ 大きい方の符号は <span class="key">${bigSign}</span>
+        → 答え <span class="key">${result.isZero() ? '' : (result.isPositive() ? '+' : '−')}${result.abs().toAbsHTML()}</span>
+      </div>`;
+    }
+  } else {
+    return `<div class="explainer-summary">
+      <span class="badge">減法 → 加法へ</span>
+      引く数の符号を変えて、加法に直す。
+      <br><span class="key">${a.toSignedHTML().replace(/<\/?span[^>]*>/g, '')} − ${v.toSignedHTML().replace(/<\/?span[^>]*>/g, '')}</span>
+      = <span class="key">${a.toSignedHTML().replace(/<\/?span[^>]*>/g, '')} ＋ ${v.neg().toSignedHTML().replace(/<\/?span[^>]*>/g, '')}</span>
+      = <span class="key">${result.isZero() ? '0' : (result.isPositive() ? '+' : '−') + result.abs().toAbsHTML()}</span>
+    </div>`;
+  }
+}
+
+function explainMoveBHTML(deltaFrac, stepIndex) {
+  const isPos = deltaFrac.isPositive();
+  const abs = deltaFrac.abs();
+  const dirText = isPos ? `右へ ${abs.toHTMLAbs()} 動かした` : `左へ ${abs.toHTMLAbs()} 動かした`;
+  const meaning = isPos
+    ? `これは <strong>${opSpan('+')} ${deltaFrac.toSignedHTML()}</strong>（正の数を加える）と同じ`
+    : `これは <strong>${opSpan('+')} ${deltaFrac.toSignedHTML()}</strong>（負の数を加える）と同じ`;
+  return `<div class="explainer-step current">
+    <span class="label-num">${stepIndex}回目</span>
+    <span class="meaning">${dirText}</span>
+    <span class="arrow-sep">→</span>
+    <span class="meaning">${meaning}</span>
+  </div>`;
+}
+
+function clearExplainer() {
+  explainerStepsEl.innerHTML = '';
+  explainerSummaryEl.innerHTML = '';
+  explainerEl.classList.add('hidden');
+}
+function showExplainer() { explainerEl.classList.remove('hidden'); }
+
+// ============================================================
+// Mode A: run expression
+// ============================================================
+function formatTermHTML(step) {
+  const v = step.value;
+  if (step.isFirst) return v.toSignedHTML();
+  return ` ${opSpan(step.op)} ${v.toSignedHTML()}`;
+}
+
+async function runExpression() {
+  if (isAnimating) return;
+  const steps = parseExpression(exprInput.value);
+  if (!steps) {
+    exprEl.innerHTML = '<span style="color:#e74c3c;">式が読み取れません 😅 例: (+1/2) + (-3/4)</span>';
+    return;
+  }
+  // Verify result fits in current range; if not, warn
+  let totalCheck = new Frac(0);
+  for (const s of steps) totalCheck = totalCheck.add(effectiveDelta(s));
+  // Check intermediate positions also
+  let intermediate = new Frac(0);
+  let outOfRange = false;
+  for (const s of steps) {
+    intermediate = intermediate.add(effectiveDelta(s));
+    if (Math.abs(intermediate.toDecimal()) > rangeMax + 0.0001) outOfRange = true;
+  }
+  if (outOfRange) {
+    exprEl.innerHTML = `<span style="color:#e67e22;">⚠ 数直線の範囲（±${rangeMax}）を超えます。範囲を広げてください。</span>`;
+    return;
+  }
+
+  isAnimating = true;
+  runBtn.disabled = true;
+  setPositionFrac(new Frac(0), false);
+  clearStepArrow();
+  clearExplainer();
+  showExplainer();
+  await sleep(250);
+
+  let runningHTML = '';
+  let cur = new Frac(0);
+  const explainedSteps = [];
+  for (let i = 0; i < steps.length; i++) {
+    const step = steps[i];
+    runningHTML += formatTermHTML(step);
+    exprEl.innerHTML = runningHTML;
+    const delta = effectiveDelta(step);
+    explainedSteps.push({ step, index: i });
+    explainerStepsEl.innerHTML = explainedSteps
+      .map((s, j) => explainStepHTML(s.step, s.index, j === explainedSteps.length - 1))
+      .join('');
+    if (!delta.isZero()) {
+      showStepArrow(cur, delta);
+      await sleep(600);
+    }
+    cur = cur.add(delta);
+    setPositionFrac(cur, true);
+    await sleep(950);
+  }
+  explainerStepsEl.innerHTML = explainedSteps
+    .map((s, j) => explainStepHTML(s.step, s.index, false))
+    .join('');
+  const sign = cur.isZero() ? '' : (cur.isPositive() ? '+' : '−');
+  const cls = cur.isZero() ? '' : (cur.isPositive() ? 'num-pos' : 'num-neg');
+  exprEl.innerHTML = runningHTML + ` <span class="arrow-sep">=</span> <span class="${cls}" style="font-weight:bold;">${sign}${cur.abs().toAbsHTML()}</span>`;
+  explainerSummaryEl.innerHTML = summaryHTML(steps);
+  await sleep(400);
+  clearStepArrow();
+  isAnimating = false;
+  runBtn.disabled = false;
+}
+
+runBtn.addEventListener('click', runExpression);
+exprInput.addEventListener('keydown', e => { if (e.key === 'Enter') runExpression(); });
+document.getElementById('reset-a').addEventListener('click', () => {
+  if (isAnimating) return;
+  setPositionFrac(new Frac(0), true);
+  exprEl.innerHTML = '';
+  clearStepArrow();
+  clearExplainer();
+});
+
+// ============================================================
+// Mode B: drag and quick-buttons
+// ============================================================
+function updateModeBExpression() {
+  if (moveHistory.length === 0) { exprEl.innerHTML = ''; return; }
+  let parts = [];
+  let total = new Frac(0);
+  for (let i = 0; i < moveHistory.length; i++) {
+    const v = moveHistory[i];
+    parts.push(i === 0 ? v.toSignedHTML() : `${opSpan('+')} ${v.toSignedHTML()}`);
+    total = total.add(v);
+  }
+  const sign = total.isZero() ? '' : (total.isPositive() ? '+' : '−');
+  const cls = total.isZero() ? '' : (total.isPositive() ? 'num-pos' : 'num-neg');
+  exprEl.innerHTML = parts.join(' ') + ` <span class="arrow-sep">=</span> <span class="${cls}" style="font-weight:bold;">${sign}${total.abs().toAbsHTML()}</span>`;
+}
+
+function moveBy(deltaFrac) {
+  if (mode !== 'B' || isAnimating) return;
+  const newPos = clampPosToRange(position.add(deltaFrac));
+  const actualDelta = newPos.sub(position);
+  if (actualDelta.isZero()) return;
+  showStepArrow(position, actualDelta);
+  setPositionFrac(newPos, true);
+  moveHistory.push(actualDelta);
+  updateModeBExpression();
+  showExplainer();
+  explainerStepsEl.innerHTML = explainMoveBHTML(actualDelta, moveHistory.length);
+  explainerSummaryEl.innerHTML = '';
+  setTimeout(clearStepArrow, 1100);
+}
+
+document.getElementById('reset-b').addEventListener('click', () => {
+  setPositionFrac(new Frac(0), true);
+  moveHistory = [];
+  exprEl.innerHTML = '';
+  clearStepArrow();
+  clearExplainer();
+});
+
+// ===== Drag (Mode B) — snaps to current precision =====
+function svgPointFromEvent(e) {
+  const pt = svg.createSVGPoint();
+  pt.x = e.clientX;
+  pt.y = e.clientY;
+  const ctm = svg.getScreenCTM();
+  if (!ctm) return { x: 0, y: 0 };
+  return pt.matrixTransform(ctm.inverse());
+}
+
+function snapToPrecision(decimalValue) {
+  // Snap decimalValue to multiples of precisionUnit.toDecimal()
+  const u = precisionUnit.toDecimal();
+  const k = Math.round(decimalValue / u);
+  // Express as fraction: k * unit
+  return precisionUnit.scale(k);
+}
+
+tokenG.addEventListener('pointerdown', e => {
+  if (mode !== 'B' || isAnimating) return;
+  isDragging = true;
+  dragStartPos = position;
+  tokenG.style.cursor = 'grabbing';
+  tokenG.style.transition = 'none';
+  e.preventDefault();
+});
+
+document.addEventListener('pointermove', e => {
+  if (!isDragging) return;
+  const p = svgPointFromEvent(e);
+  const newPosFloat = p.x / pixelsPerUnit;
+  const clamped = Math.max(-rangeMax, Math.min(rangeMax, newPosFloat));
+  // Visual: smooth (no snap) during drag
+  setTokenSvgX(clamped * pixelsPerUnit, false);
+  // Show snapped value during drag
+  const snapped = clampPosToRange(snapToPrecision(clamped));
+  updatePositionDisplay(snapped);
+});
+
+document.addEventListener('pointerup', e => {
+  if (!isDragging) return;
+  isDragging = false;
+  tokenG.style.cursor = 'grab';
+  const p = svgPointFromEvent(e);
+  const newPosFloat = Math.max(-rangeMax, Math.min(rangeMax, p.x / pixelsPerUnit));
+  const newPos = clampPosToRange(snapToPrecision(newPosFloat));
+  const delta = newPos.sub(dragStartPos);
+  setPositionFrac(newPos, true);
+  if (!delta.isZero()) {
+    showStepArrow(dragStartPos, delta);
+    moveHistory.push(delta);
+    updateModeBExpression();
+    showExplainer();
+    explainerStepsEl.innerHTML = explainMoveBHTML(delta, moveHistory.length);
+    explainerSummaryEl.innerHTML = '';
+    setTimeout(clearStepArrow, 1100);
+  }
+});
+
+// ============================================================
+// Init
+// ============================================================
+applyPrecisionAndRange();
+setPositionFrac(new Frac(0), false);
+</script>
+</body>
+</html>
